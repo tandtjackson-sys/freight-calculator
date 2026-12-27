@@ -1,6 +1,6 @@
 /*
 =========================================================
-CARRIER RULES DEFINITIONS
+CARRIER RULES DEFINITIONS (UPDATED FOR 2026 CARRIER RULES)
 =========================================================
 */
 
@@ -13,7 +13,7 @@ const CARRIER_RULES = {
                 imperialDivisor: 139,
                 metricDivisor: 5000,
                 dimensionRounding: "up",
-                notes: "Applies 139 divisor for domestic packages under daily rates.",
+                notes: "Applies 139 divisor for domestic packages under daily rates; fractional dimensions round up to next whole inch.",
                 effectiveFrom: "2026-01-01",
                 lastVerified: "2026-12-27"
             },
@@ -22,7 +22,7 @@ const CARRIER_RULES = {
                 imperialDivisor: 166,
                 metricDivisor: 6000,
                 dimensionRounding: "up",
-                notes: "Applies 166 divisor for domestic retail counter shipments.",
+                notes: "Applies 166 divisor for domestic retail counter shipments; fractional dimensions round up.",
                 effectiveFrom: "2026-01-01",
                 lastVerified: "2026-12-27"
             },
@@ -45,7 +45,7 @@ const CARRIER_RULES = {
                 imperialDivisor: 139,
                 metricDivisor: 5000,
                 dimensionRounding: "up",
-                notes: "Applies standard 139 divisor across domestic FedEx Express and Ground services.",
+                notes: "Applies standard 139 divisor across domestic FedEx Express and Ground services; fractional dimensions round up.",
                 effectiveFrom: "2026-01-01",
                 lastVerified: "2026-12-27"
             },
@@ -74,11 +74,11 @@ const CARRIER_RULES = {
         services: {
             priority: {
                 name: "Priority Mail / Ground Advantage (> 1 cu ft)",
-                imperialDivisor: 166,
-                metricDivisor: 6000,
-                dimensionRounding: "nearest",
-                notes: "Applies 166 divisor ONLY to packages exceeding 1 cubic foot (1,728 cu in).",
-                effectiveFrom: "2026-01-01",
+                imperialDivisor: 139,
+                metricDivisor: 5000,
+                dimensionRounding: "up",
+                notes: "Updated July 12, 2026: applies 139 divisor and rounds fractional dimensions up for packages over 1 cu ft (1,728 cu in).",
+                effectiveFrom: "2026-07-12",
                 lastVerified: "2026-12-27"
             }
         }
