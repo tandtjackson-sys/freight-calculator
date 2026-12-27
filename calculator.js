@@ -12,22 +12,79 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function initApp() {
+    if (typeof CARRIER_RULES === "undefined" || !CARRIER_RULES) {
+        const infoBox = document.getElementById("rule-info");
+        if (infoBox) {
+            infoBox.textContent = "Carrier rules failed to load. Please refresh the page.";
+        }
+        return;
+    }
+
     populateCarriers();
     addPackageRow();
     renderCarrierStatus();
-    
+
     const carrierSelect = document.getElementById("carrier-select");
     const serviceSelect = document.getElementById("service-select");
     const unitSelect = document.getElementById("unit-select");
+    const roundingSelect = document.getElementById("rounding-select");
 
     if (carrierSelect) carrierSelect.addEventListener("change", onCarrierChange);
     if (serviceSelect) serviceSelect.addEventListener("change", updateRuleInfo);
     if (unitSelect) unitSelect.addEventListener("change", updateRuleInfo);
+    if (roundingSelect) roundingSelect.addEventListener("change", updateRuleInfo);
+}
+
+function getCarrierKey(rawValue) {
+    if (!rawValue || typeof CARRIER_RULES === "undefined") return null;
+    const normalized = rawValue.trim().toLowerCase();
+    return Object.keys(CARRIER_RULES).find(
+        key => key.toLowerCase() === normalized
+    ) || null;
+}
+
+function getSelectedRule() {
+    const carrierSelect = document.getElementById("carrier-select");
+    const serviceSelect = document.getElementById("service-select");
+    if (!carrierSelect || !serviceSelect || typeof CARRIER_RULES === "undefined") {
+        return null;
+    }
+
+    const carrierKey = getCarrierKey(carrierSelect.value);
+    if (!carrierKey) return null;
+
+    const carrier = CARRIER_RULES[carrierKey];
+    const serviceKey = serviceSelect.value;
+    const rule = carrier && carrier.services ? carrier.services[serviceKey] : null;
+    if (!rule) return null;
+
+    return { carrierKey, carrier, serviceKey, rule };
+}
+
+function applyRounding(value, roundingMode, rule) {
+    if (roundingMode === "exact") {
+        return value;
+    }
+    if (roundingMode === "up" || (roundingMode === "carrier" && rule.dimensionRounding === "up")) {
+        return Math.ceil(value);
+    }
+    if (roundingMode === "carrier" && rule.dimensionRounding === "nearest") {
+        return Math.round(value);
+    }
+    return value;
+}
+
+function escapeCSVCell(value) {
+    const str = String(value ?? "");
+    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
 }
 
 function populateCarriers() {
     const carrierSelect = document.getElementById("carrier-select");
-    if (!carrierSelect) return;
+    if (!carrierSelect || typeof CARRIER_RULES === "undefined") return;
 
     carrierSelect.innerHTML = "";
     Object.keys(CARRIER_RULES).forEach(key => {
@@ -43,21 +100,13 @@ function populateCarriers() {
 function onCarrierChange() {
     const carrierSelect = document.getElementById("carrier-select");
     const serviceSelect = document.getElementById("service-select");
-    if (!carrierSelect || !serviceSelect) return;
+    if (!carrierSelect || !serviceSelect || typeof CARRIER_RULES === "undefined") return;
 
-    // Normalize selected value for lookups
-    const rawValue = carrierSelect.value.trim();
-    
-    // Find matching key in CARRIER_RULES regardless of uppercase/lowercase
-    const actualKey = Object.keys(CARRIER_RULES).find(
-        key => key.toLowerCase() === rawValue.toLowerCase()
-    ) || rawValue;
-
-    const carrierData = CARRIER_RULES[actualKey];
-    if (!carrierData) return;
+    const actualKey = getCarrierKey(carrierSelect.value);
+    const carrierData = actualKey ? CARRIER_RULES[actualKey] : null;
+    if (!carrierData || !carrierData.services) return;
 
     const services = carrierData.services;
-
     serviceSelect.innerHTML = "";
     Object.keys(services).forEach(sKey => {
         const option = document.createElement("option");
@@ -69,15 +118,15 @@ function onCarrierChange() {
     // Update dynamic footer banner
     const dynamicFooter = document.getElementById("dynamic-carrier-footer");
     if (dynamicFooter) {
-        const lowerKey = rawValue.toLowerCase();
+        const lowerKey = actualKey.toLowerCase();
         const pageMap = {
-            'ups': 'ups-dim-calculator.html',
-            'fedex': 'fedex-dim-calculator.html',
-            'usps': 'usps-dim-calculator.html',
-            'dhl': 'dhl-dim-calculator.html',
-            'dhl-express': 'dhl-dim-calculator.html'
+            "ups": "ups-dim-calculator.html",
+            "fedex": "fedex-dim-calculator.html",
+            "usps": "usps-dim-calculator.html",
+            "dhl": "dhl-dim-calculator.html",
+            "dhl-express": "dhl-dim-calculator.html"
         };
-        const pageUrl = pageMap[lowerKey] || 'index.html';
+        const pageUrl = pageMap[lowerKey] || "index.html";
         dynamicFooter.innerHTML = `Currently calculating rules for <strong>${carrierData.name}</strong>. Learn more on our dedicated <a href="${pageUrl}" style="color: #2b6cb0; text-decoration: underline;">${carrierData.name} DIM Guide & Page</a>.`;
     }
 
@@ -85,21 +134,23 @@ function onCarrierChange() {
 }
 
 function updateRuleInfo() {
-    const carrierSelectVal = document.getElementById("carrier-select").value;
-    const serviceKey = document.getElementById("service-select").value;
-    const unit = document.getElementById("unit-select").value;
     const infoBox = document.getElementById("rule-info");
+    const unitSelect = document.getElementById("unit-select");
+    if (!infoBox || !unitSelect) return;
 
-    const carrierKey = Object.keys(CARRIER_RULES).find(
-        k => k.toLowerCase() === carrierSelectVal.toLowerCase()
-    ) || carrierSelectVal;
+    const selection = getSelectedRule();
+    if (!selection) {
+        infoBox.textContent = "Select a valid carrier and service to view rule details.";
+        return;
+    }
 
-    const rule = CARRIER_RULES[carrierKey].services[serviceKey];
+    const { carrier, rule } = selection;
+    const unit = unitSelect.value;
     const divisor = unit === "imperial" ? rule.imperialDivisor : rule.metricDivisor;
     const unitLabel = unit === "imperial" ? "cu in / lb" : "cu cm / kg";
 
     infoBox.innerHTML = `
-        <strong style="color: #1a202c;">${CARRIER_RULES[carrierKey].name} &mdash; ${rule.name}</strong><br>
+        <strong style="color: #1a202c;">${carrier.name} &mdash; ${rule.name}</strong><br>
         <span style="font-size: 0.85rem; color: #4a5568;">${rule.notes}</span><br>
         <span style="font-size: 0.85rem; color: #4a5568;">DIM factor: ${divisor} ${unitLabel} | Effective: ${rule.effectiveFrom} | Verified: ${rule.lastVerified}</span>
     `;
@@ -117,7 +168,7 @@ function addPackageRow(presetData = null) {
     row.innerHTML = `
         <div class="package-row-header">
             <strong>Package ${packageCount}</strong>
-            ${packageCount > 1 ? `<button type="button" class="remove-package" onclick="removePackageRow(${packageCount})">&times; Remove</button>` : ''}
+            ${packageCount > 1 ? `<button type="button" class="remove-package" onclick="removePackageRow(${packageCount})">&times; Remove</button>` : ""}
         </div>
         <div class="form-grid-5">
             <div class="form-group">
@@ -152,54 +203,47 @@ function removePackageRow(id) {
 }
 
 function calculate() {
-    const carrierSelectVal = document.getElementById("carrier-select").value;
-    const serviceKey = document.getElementById("service-select").value;
-    const unit = document.getElementById("unit-select").value;
-    const roundingRule = document.getElementById("rounding-select").value;
+    const selection = getSelectedRule();
+    const unitSelect = document.getElementById("unit-select");
+    const roundingSelect = document.getElementById("rounding-select");
+    if (!selection || !unitSelect || !roundingSelect) return;
 
-    const carrierKey = Object.keys(CARRIER_RULES).find(
-        k => k.toLowerCase() === carrierSelectVal.toLowerCase()
-    ) || carrierSelectVal;
-
-    const rule = CARRIER_RULES[carrierKey].services[serviceKey];
+    const { carrierKey, rule } = selection;
+    const unit = unitSelect.value;
+    const roundingRule = roundingSelect.value;
     const divisor = unit === "imperial" ? rule.imperialDivisor : rule.metricDivisor;
 
     let totalActualWeight = 0;
     let totalDimWeight = 0;
-    let packageResults = [];
+    const packageResults = [];
 
     const rows = document.querySelectorAll(".package-row");
-    
     rows.forEach((row, index) => {
         const id = row.id.split("-")[2];
-        const qty = parseFloat(document.getElementById(`qty-${id}`).value) || 0;
-        let l = parseFloat(document.getElementById(`l-${id}`).value) || 0;
-        let w = parseFloat(document.getElementById(`w-${id}`).value) || 0;
-        let h = parseFloat(document.getElementById(`h-${id}`).value) || 0;
-        const wt = parseFloat(document.getElementById(`wt-${id}`).value) || 0;
+        const qtyInput = document.getElementById(`qty-${id}`);
+        const lInput = document.getElementById(`l-${id}`);
+        const wInput = document.getElementById(`w-${id}`);
+        const hInput = document.getElementById(`h-${id}`);
+        const wtInput = document.getElementById(`wt-${id}`);
+        if (!qtyInput || !lInput || !wInput || !hInput || !wtInput) return;
 
-        if (roundingRule === "up" || (roundingRule === "carrier" && rule.dimensionRounding === "up")) {
-            l = Math.ceil(l);
-            w = Math.ceil(w);
-            h = Math.ceil(h);
-        } else if (roundingRule === "carrier" && rule.dimensionRounding === "nearest") {
-            l = Math.round(l);
-            w = Math.round(w);
-            h = Math.round(h);
-        }
+        const qty = parseFloat(qtyInput.value) || 0;
+        let l = parseFloat(lInput.value) || 0;
+        let w = parseFloat(wInput.value) || 0;
+        let h = parseFloat(hInput.value) || 0;
+        const wt = parseFloat(wtInput.value) || 0;
+
+        l = applyRounding(l, roundingRule, rule);
+        w = applyRounding(w, roundingRule, rule);
+        h = applyRounding(h, roundingRule, rule);
 
         const volume = l * w * h;
         let singleDimWeight = 0;
 
         // USPS threshold check: 1 cu ft (1,728 cu in or ~28,317 cu cm)
         const uspsThreshold = unit === "imperial" ? 1728 : 28317;
-
         if (carrierKey.toLowerCase() === "usps") {
-            if (volume > uspsThreshold) {
-                singleDimWeight = volume / divisor;
-            } else {
-                singleDimWeight = 0;
-            }
+            singleDimWeight = volume > uspsThreshold ? volume / divisor : 0;
         } else {
             singleDimWeight = volume / divisor;
         }
@@ -210,6 +254,7 @@ function calculate() {
         totalActualWeight += lineActualWt;
         totalDimWeight += lineDimWt;
 
+        // Per-piece density for estimated NMFTA LTL freight class
         let density = 0;
         let freightClass = "N/A";
         if (volume > 0) {
@@ -239,7 +284,7 @@ function calculate() {
 
 function getFreightClass(density) {
     if (density <= 0 || isNaN(density)) return "N/A";
-    
+
     if (density < 1)    return "500";
     if (density < 2)    return "400";
     if (density < 3)    return "300";
@@ -263,6 +308,7 @@ function displayResults() {
     const resultsCard = document.getElementById("results-card");
     const summaryBanner = document.getElementById("summary-banner");
     const tbody = document.querySelector("#results-table tbody");
+    if (!resultsCard || !summaryBanner || !tbody || !lastCalculatedResults) return;
 
     resultsCard.style.display = "block";
     tbody.innerHTML = "";
@@ -296,11 +342,17 @@ function displayResults() {
 }
 
 function compareServices() {
+    if (typeof CARRIER_RULES === "undefined") return;
+
     calculate();
     const compSection = document.getElementById("comparison-section");
     const compTbody = document.querySelector("#comparison-table tbody");
-    const unit = document.getElementById("unit-select").value;
-    const roundingRule = document.getElementById("rounding-select").value;
+    const unitSelect = document.getElementById("unit-select");
+    const roundingSelect = document.getElementById("rounding-select");
+    if (!compSection || !compTbody || !unitSelect || !roundingSelect) return;
+
+    const unit = unitSelect.value;
+    const roundingRule = roundingSelect.value;
 
     compSection.style.display = "block";
     compTbody.innerHTML = "";
@@ -310,17 +362,21 @@ function compareServices() {
 
     rows.forEach(row => {
         const id = row.id.split("-")[2];
-        const qty = parseFloat(document.getElementById(`qty-${id}`).value) || 0;
-        const wt = parseFloat(document.getElementById(`wt-${id}`).value) || 0;
+        const qtyInput = document.getElementById(`qty-${id}`);
+        const wtInput = document.getElementById(`wt-${id}`);
+        if (!qtyInput || !wtInput) return;
+
+        const qty = parseFloat(qtyInput.value) || 0;
+        const wt = parseFloat(wtInput.value) || 0;
         totalActual += wt * qty;
     });
 
     Object.keys(CARRIER_RULES).forEach(cKey => {
         const carrier = CARRIER_RULES[cKey];
+        if (!carrier || !carrier.services) return;
 
         Object.keys(carrier.services).forEach(sKey => {
             const service = carrier.services[sKey];
-
             const divisor = unit === "imperial"
                 ? service.imperialDivisor
                 : service.metricDivisor;
@@ -329,31 +385,27 @@ function compareServices() {
 
             rows.forEach(row => {
                 const id = row.id.split("-")[2];
-                const qty = parseFloat(document.getElementById(`qty-${id}`).value) || 0;
-                let l = parseFloat(document.getElementById(`l-${id}`).value) || 0;
-                let w = parseFloat(document.getElementById(`w-${id}`).value) || 0;
-                let h = parseFloat(document.getElementById(`h-${id}`).value) || 0;
+                const qtyInput = document.getElementById(`qty-${id}`);
+                const lInput = document.getElementById(`l-${id}`);
+                const wInput = document.getElementById(`w-${id}`);
+                const hInput = document.getElementById(`h-${id}`);
+                if (!qtyInput || !lInput || !wInput || !hInput) return;
 
-                if (roundingRule === "up" || (roundingRule === "carrier" && service.dimensionRounding === "up")) {
-                    l = Math.ceil(l);
-                    w = Math.ceil(w);
-                    h = Math.ceil(h);
-                } else if (roundingRule === "carrier" && service.dimensionRounding === "nearest") {
-                    l = Math.round(l);
-                    w = Math.round(w);
-                    h = Math.round(h);
-                }
+                const qty = parseFloat(qtyInput.value) || 0;
+                let l = parseFloat(lInput.value) || 0;
+                let w = parseFloat(wInput.value) || 0;
+                let h = parseFloat(hInput.value) || 0;
+
+                l = applyRounding(l, roundingRule, service);
+                w = applyRounding(w, roundingRule, service);
+                h = applyRounding(h, roundingRule, service);
 
                 const pkgVol = l * w * h;
                 const uspsThreshold = unit === "imperial" ? 1728 : 28317;
 
                 let singleDimWeight = 0;
                 if (cKey.toLowerCase() === "usps") {
-                    if (pkgVol > uspsThreshold) {
-                        singleDimWeight = pkgVol / divisor;
-                    } else {
-                        singleDimWeight = 0;
-                    }
+                    singleDimWeight = pkgVol > uspsThreshold ? pkgVol / divisor : 0;
                 } else {
                     singleDimWeight = pkgVol / divisor;
                 }
@@ -379,19 +431,27 @@ function compareServices() {
 
 function renderCarrierStatus() {
     const statusList = document.getElementById("status-list");
-    if (!statusList) return;
+    if (!statusList || typeof CARRIER_RULES === "undefined") return;
 
     statusList.innerHTML = "";
     Object.keys(CARRIER_RULES).forEach(key => {
         const carrier = CARRIER_RULES[key];
-        const activeCount = Object.keys(carrier.services).length;
-        
+        if (!carrier || !carrier.services) return;
+
+        const services = Object.values(carrier.services);
+        const activeCount = services.length;
+        const latestVerified = services
+            .map(s => s.lastVerified)
+            .filter(Boolean)
+            .sort()
+            .pop() || "Unknown";
+
         const card = document.createElement("div");
         card.className = "status-item";
         card.innerHTML = `
             <strong>${carrier.name}</strong>
-            <div style="font-size:0.8rem; color: #28a745;">&bull; ${activeCount} active ${activeCount === 1 ? 'rule' : 'rules'}</div>
-            <div style="font-size:0.75rem; color: #6c757d;">Last verified: 2026-08-24</div>
+            <div style="font-size:0.8rem; color: #28a745;">&bull; ${activeCount} active ${activeCount === 1 ? "rule" : "rules"}</div>
+            <div style="font-size:0.75rem; color: #6c757d;">Last verified: ${latestVerified}</div>
         `;
         statusList.appendChild(card);
     });
@@ -402,12 +462,19 @@ function savePreset() {
     const data = [];
     rows.forEach(row => {
         const id = row.id.split("-")[2];
+        const qtyInput = document.getElementById(`qty-${id}`);
+        const lInput = document.getElementById(`l-${id}`);
+        const wInput = document.getElementById(`w-${id}`);
+        const hInput = document.getElementById(`h-${id}`);
+        const wtInput = document.getElementById(`wt-${id}`);
+        if (!qtyInput || !lInput || !wInput || !hInput || !wtInput) return;
+
         data.push({
-            qty: document.getElementById(`qty-${id}`).value,
-            l: document.getElementById(`l-${id}`).value,
-            w: document.getElementById(`w-${id}`).value,
-            h: document.getElementById(`h-${id}`).value,
-            wt: document.getElementById(`wt-${id}`).value
+            qty: qtyInput.value,
+            l: lInput.value,
+            w: wInput.value,
+            h: hInput.value,
+            wt: wtInput.value
         });
     });
     localStorage.setItem("dim_calculator_preset", JSON.stringify(data));
@@ -420,25 +487,46 @@ function loadPreset() {
         alert("No saved preset found.");
         return;
     }
-    const data = JSON.parse(saved);
-    document.getElementById("package-rows").innerHTML = "";
-    packageCount = 0;
-    data.forEach(item => addPackageRow(item));
+    const container = document.getElementById("package-rows");
+    if (!container) return;
+
+    try {
+        const data = JSON.parse(saved);
+        if (!Array.isArray(data)) return;
+        container.innerHTML = "";
+        packageCount = 0;
+        data.forEach(item => addPackageRow(item));
+    } catch (e) {
+        alert("Could not load saved preset.");
+    }
 }
 
 function exportCSV() {
-    if (!lastCalculatedResults) return;
-    let csv = "Package,Qty,Dimensions,Volume,Actual Weight,DIM Weight,Density,Freight Class\n";
+    if (!lastCalculatedResults || !lastCalculatedResults.packageResults) return;
+
+    const header = ["Package", "Qty", "Dimensions", "Volume", "Actual Weight", "DIM Weight", "Density", "Freight Class"];
+    const lines = [header.join(",")];
+
     lastCalculatedResults.packageResults.forEach(r => {
-        csv += `${r.num},${r.qty},"${r.dims}",${r.volume},${r.actualWt},${r.dimWt},${r.density},${r.freightClass}\n`;
+        lines.push([
+            r.num,
+            r.qty,
+            r.dims,
+            r.volume,
+            r.actualWt,
+            r.dimWt,
+            r.density,
+            r.freightClass
+        ].map(escapeCSVCell).join(","));
     });
-    
-    const blob = new Blob([csv], { type: "text/csv" });
+
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `freight_calculation_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = `freight_calculation_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+    window.URL.revokeObjectURL(url);
 }
 
 function exportPDF() {

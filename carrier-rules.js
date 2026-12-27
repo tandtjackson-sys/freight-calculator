@@ -13,9 +13,9 @@ const CARRIER_RULES = {
                 imperialDivisor: 139,
                 metricDivisor: 5000,
                 dimensionRounding: "up",
-                notes: "Applies 139 divisor for domestic packages exceeding 1,728 cubic inches or daily rates.",
+                notes: "Applies 139 divisor for domestic packages under daily rates.",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             },
             retail: {
                 name: "Retail / Counter Rates (Domestic)",
@@ -24,7 +24,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "up",
                 notes: "Applies 166 divisor for domestic retail counter shipments.",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             },
             international: {
                 name: "UPS Worldwide / International",
@@ -33,7 +33,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "up",
                 notes: "Standard global 139 imperial / 5000 metric divisor for export and import shipments.",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             }
         }
     },
@@ -47,7 +47,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "up",
                 notes: "Applies standard 139 divisor across domestic FedEx Express and Ground services.",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             },
             retail: {
                 name: "Retail Rates (Domestic)",
@@ -56,7 +56,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "up",
                 notes: "Applies 166 divisor for retail/counter shipments.",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             },
             international: {
                 name: "FedEx International Economy / Priority",
@@ -65,7 +65,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "up",
                 notes: "Standard international express divisor (139 imperial / 5000 metric).",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             }
         }
     },
@@ -79,7 +79,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "nearest",
                 notes: "Applies 166 divisor ONLY to packages exceeding 1 cubic foot (1,728 cu in).",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             }
         }
     },
@@ -93,7 +93,7 @@ const CARRIER_RULES = {
                 dimensionRounding: "up",
                 notes: "Standard global IATA 5000 metric / 139 imperial divisor.",
                 effectiveFrom: "2026-01-01",
-                lastVerified: "2026-08-24"
+                lastVerified: "2026-12-27"
             }
         }
     }
